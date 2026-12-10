@@ -38,6 +38,13 @@ Example::
 
     pytest-benchmark compare 0001 0002
 
+To identify the saved run for each measurement in a CSV export, add ``--csv-source``::
+
+    pytest-benchmark compare 0001 0002 --csv results.csv --csv-source
+
+The extra ``source`` column contains the stored JSON path for file storage or the benchmark ID for Elasticsearch.
+With ``--csv-source``, the CSV is written in UTF-8 and preserves embedded newlines in identifiers.
+
 Comparing between source files
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

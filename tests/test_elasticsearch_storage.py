@@ -2,6 +2,7 @@ import pytest
 
 pytest.importorskip('elasticsearch')
 
+import csv
 import json
 import logging
 from io import BytesIO
@@ -12,6 +13,7 @@ import elasticsearch
 from freezegun import freeze_time
 
 from pytest_benchmark import plugin
+from pytest_benchmark.csv import CSVResults
 from pytest_benchmark.plugin import BenchmarkSession
 from pytest_benchmark.plugin import pytest_benchmark_compare_machine_info
 from pytest_benchmark.plugin import pytest_benchmark_generate_json
@@ -61,6 +63,20 @@ class MockStorage(ElasticsearchStorage):
         self._es_hosts = self._es_index = self._es_doctype = 'mocked'
         self.logger = logger
         self.default_machine_id = 'FoobarOS'
+
+
+def test_csv_source_preserves_elasticsearch_id(tmp_path):
+    run_id = 'café, "試行"\nsecond line'
+    store = MockStorage()
+    store._project_name = 'project'
+    record = dict(ES_DATA, param=None, params=None, benchmark_id=run_id)
+    store._es.search.return_value = {'hits': {'hits': [{'_source': record}]}}
+    groups = [(None, list(store.load_benchmarks()))]
+    path = tmp_path / 'results.csv'
+    CSVResults(['min'], 'min', mock.Mock()).render(path, groups, include_source=True)
+    with path.open(encoding='utf-8', newline='') as stream:
+        (row,) = csv.DictReader(stream)
+    assert row['source'] == run_id
 
 
 class MockSession(BenchmarkSession):

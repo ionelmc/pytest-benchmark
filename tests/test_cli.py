@@ -1,3 +1,5 @@
+import csv
+import json
 import sys
 from collections import namedtuple
 from pathlib import Path
@@ -94,7 +96,7 @@ def test_help_compare(testdir, args):
             '                                 [--time-unit COLUMN]',
             '                                 [--histogram [FILENAME-PREFIX]]',
             '                                 [--between COLUMNS] [--csv [FILENAME]]',
-            '                                 [-k EXPR]',
+            '                                 [--csv-source] [-k EXPR]',
             '                                 [[]glob_or_file *[]]',
             '',
             'Compare saved runs.',
@@ -129,6 +131,7 @@ def test_help_compare(testdir, args):
             "  --csv [FILENAME]      Save a csv report. If FILENAME contains slashes ('/')",
             '                        then directories will be created. Default:',
             "                        'benchmark_*'",
+            '  --csv-source          Include the saved run source in each CSV row.',
             '  -k EXPR               Only show benchmarks matching the given expression.',
             "                        Uses the same syntax as pytest's -k option (e.g. 'foo",
             "                        and not bar').",
@@ -433,6 +436,27 @@ def test_compare_csv(testdir):
     )
     result = testdir.run('py.test-benchmark', 'compare', '--csv')
     result.stderr.fnmatch_lines(['Generated csv: *.csv'])
+
+
+@pytest.mark.parametrize('run_ids', [('0001',), ('0001', '0002')])
+def test_compare_csv_source(testdir, run_ids):
+    storage = Path(str(testdir.tmpdir)) / 'storage'
+    machine = storage / 'runner'
+    machine.mkdir(parents=True)
+    expected = set()
+    for run_id in run_ids:
+        (fixture,) = STORAGE.rglob(f'{run_id}_*.json')
+        path = machine / f'{run_id}_café,trial.json'
+        path.write_bytes(fixture.read_bytes())
+        for bench in json.loads(path.read_bytes())['benchmarks']:
+            expected.add((str(path.relative_to(storage)), bench['fullname'], bench['stats']['min']))
+    result = testdir.run(
+        'py.test-benchmark', '--storage', storage, 'compare', *run_ids, '--columns', 'min', '--csv', 'results.csv', '--csv-source'
+    )
+    assert result.ret == 0
+    with Path(str(testdir.tmpdir), 'results.csv').open(encoding='utf-8', newline='') as stream:
+        rows = list(csv.DictReader(stream))
+    assert {(row['source'], row['name'], float(row['min'])) for row in rows} == expected
 
 
 def test_compare_filter(testdir):
