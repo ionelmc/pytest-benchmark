@@ -440,17 +440,22 @@ def test_compare_csv(testdir):
 
 @pytest.mark.parametrize('run_ids', [('0001',), ('0001', '0002')])
 def test_compare_csv_source(testdir, run_ids):
-    result = testdir.run(
-        'py.test-benchmark', '--storage', STORAGE, 'compare', *run_ids, '--columns', 'min', '--csv', 'results.csv', '--csv-source'
-    )
-    assert result.ret == 0
-    with Path(str(testdir.tmpdir), 'results.csv').open(newline='') as stream:
-        rows = list(csv.DictReader(stream))
+    storage = Path(str(testdir.tmpdir)) / 'storage'
+    machine = storage / 'runner'
+    machine.mkdir(parents=True)
     expected = set()
     for run_id in run_ids:
-        (path,) = STORAGE.rglob(f'{run_id}_*.json')
-        for bench in json.loads(path.read_text())['benchmarks']:
-            expected.add((str(path.relative_to(STORAGE)), bench['fullname'], bench['stats']['min']))
+        (fixture,) = STORAGE.rglob(f'{run_id}_*.json')
+        path = machine / f'{run_id}_café,trial.json'
+        path.write_bytes(fixture.read_bytes())
+        for bench in json.loads(path.read_bytes())['benchmarks']:
+            expected.add((str(path.relative_to(storage)), bench['fullname'], bench['stats']['min']))
+    result = testdir.run(
+        'py.test-benchmark', '--storage', storage, 'compare', *run_ids, '--columns', 'min', '--csv', 'results.csv', '--csv-source'
+    )
+    assert result.ret == 0
+    with Path(str(testdir.tmpdir), 'results.csv').open(encoding='utf-8', newline='') as stream:
+        rows = list(csv.DictReader(stream))
     assert {(row['source'], row['name'], float(row['min'])) for row in rows} == expected
 
 

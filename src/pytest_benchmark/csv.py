@@ -20,7 +20,9 @@ class CSVResults:
 
         if not output_file.suffix:
             output_file = output_file.with_suffix('.csv')
-        with output_file.open('w') as stream:
+        # Source identifiers can contain Unicode and embedded newlines. Keep the
+        # legacy export's platform-specific encoding and newline defaults.
+        with output_file.open('w', encoding='utf-8' if include_source else None, newline='' if include_source else None) as stream:
             writer = csv.writer(stream)
             params = sorted(
                 {param for group, benchmarks in groups for benchmark in benchmarks for param in benchmark.get('params', {}) or ()}
