@@ -14,7 +14,7 @@ class CSVResults:
         self.sort = sort
         self.logger = logger
 
-    def render(self, output_file, groups):
+    def render(self, output_file, groups, *, include_source=False):
         output_file = Path(output_file)
         output_file.parent.mkdir(exist_ok=True, parents=True)
 
@@ -25,13 +25,10 @@ class CSVResults:
             params = sorted(
                 {param for group, benchmarks in groups for benchmark in benchmarks for param in benchmark.get('params', {}) or ()}
             )
-            writer.writerow(
-                [
-                    'name',
-                ]
-                + [f'param:{p}' for p in params]
-                + self.columns
-            )
+            header = ['name', *(f'param:{p}' for p in params), *self.columns]
+            if include_source:
+                header.append('source')
+            writer.writerow(header)
 
             for _, benchmarks in groups:
                 benchmarks = sorted(benchmarks, key=operator.itemgetter(self.sort))
@@ -42,5 +39,7 @@ class CSVResults:
                     bench_params = bench_params if bench_params is not None else {}
                     row.extend(bench_params.get(param, '') for param in params)
                     row.extend(bench[prop] for prop in self.columns)
+                    if include_source:
+                        row.append(bench.get('path') or bench.get('source'))
                     writer.writerow(row)
         self.logger.info(f'Generated csv: {output_file}', bold=True)

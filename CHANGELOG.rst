@@ -2,6 +2,12 @@
 Changelog
 =========
 
+Unreleased
+----------
+
+* Added ``--csv-source`` to identify the saved run for each row exported by ``pytest-benchmark compare --csv``
+  (`#287 <https://github.com/ionelmc/pytest-benchmark/issues/287>`_).
+
 v5.3.1 (2026-11-01)
 -------------------
 

@@ -125,6 +125,7 @@ def add_csv_options(addoption, prefix='benchmark-'):
         const=filename_prefix,
         help=f"Save a csv report. If FILENAME contains slashes ('/') then directories will be created. Default: {filename_prefix!r}",
     )
+    addoption(f'--{prefix}csv-source', action='store_true', help='Include the saved run source in each CSV row.')
 
 
 def add_global_options(addoption, prefix='benchmark-'):

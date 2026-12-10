@@ -211,7 +211,7 @@ def main():
             results_csv = CSVResults(args.columns, args.sort, logger)
             (output_file,) = args.csv
 
-            results_csv.render(output_file, groups)
+            results_csv.render(output_file, groups, include_source=args.csv_source)
     elif args.command is None:
         parser.error('missing command (available commands: {})'.format(', '.join(map(repr, parser.commands.choices))))
     else:
