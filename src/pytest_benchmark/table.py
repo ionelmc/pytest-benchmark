@@ -173,12 +173,13 @@ class CompareBetweenResults(TableResults):
         _unit, adjustment, ops_adjustment, labels = self.compute_scale(all_benches, best, worst)
         adjustments = {m: (ops_adjustment if m == 'ops' else adjustment) for m in metrics}
 
-        # Sort benchmarks by the sort metric from the first source
-        first_source = sources[0]
-        sorted_names = sorted(
-            bench_map,
-            key=lambda name: bench_map[name].get(first_source, {}).get(self.sort, float('inf')),
-        )
+        def sort_key(fullname):
+            by_source = bench_map[fullname]
+            if self.sort in ('name', 'fullname'):
+                return next(iter(by_source.values()))[self.sort]
+            return by_source.get(sources[0], {}).get(self.sort, float('inf'))
+
+        sorted_names = sorted(bench_map, key=sort_key)
 
         # Format benchmark display names without source suffix
         display_names = {}
