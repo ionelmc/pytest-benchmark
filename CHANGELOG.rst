@@ -2,6 +2,12 @@
 Changelog
 =========
 
+Unreleased
+----------
+
+* Fixed a ``TypeError`` in ``compare --between`` when sorting by ``name`` or
+  ``fullname`` and a benchmark is missing from the reference run.
+
 v5.3.1 (2026-11-01)
 -------------------
 

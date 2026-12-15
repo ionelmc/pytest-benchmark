@@ -1,3 +1,4 @@
+import json
 import sys
 from collections import namedtuple
 from pathlib import Path
@@ -329,6 +330,28 @@ def test_compare_between(testdir):
         ]
     )
     assert result.ret == 0
+
+
+@pytest.mark.parametrize(
+    ('sort', 'expected'),
+    [
+        ('name', ['test_alpha *', 'test_beta *N/A*']),
+        ('fullname', ['test_beta *N/A*', 'test_alpha *']),
+    ],
+)
+def test_compare_between_sort_with_added_benchmark(testdir, sort, expected):
+    run = json.loads(next(STORAGE.glob('0001_*.json')).read_text(encoding='utf-8'))
+    shared = run['benchmarks'][0]
+    shared.update(name='test_alpha', fullname='test_z.py::test_alpha')
+    baseline = Path(testdir.tmpdir) / '0001_base.json'
+    baseline.write_text(json.dumps(run), encoding='utf-8')
+    run['benchmarks'].append(dict(shared, name='test_beta', fullname='test_a.py::test_beta'))
+    current = Path(testdir.tmpdir) / '0002_current.json'
+    current.write_text(json.dumps(run), encoding='utf-8')
+
+    result = testdir.run('py.test-benchmark', 'compare', '--between=min', f'--sort={sort}', str(baseline), str(current))
+    assert result.ret == 0
+    result.stdout.fnmatch_lines(expected)
 
 
 def test_compare_between_histogram_error(testdir):
