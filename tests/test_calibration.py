@@ -1,7 +1,30 @@
 import time
 from functools import partial
+from itertools import count
 
 import pytest
+from freezegun import freeze_time
+
+from pytest_benchmark.timers import compute_timer_precision
+
+
+def test_precision_with_frozen_clocks(monkeypatch):
+    # Limit reads so a regression fails the test rather than hanging the suite.
+    reads = iter(range(1000))
+
+    def timer():
+        next(reads)
+        return time.perf_counter()
+
+    with freeze_time('2026-01-01'):
+        monkeypatch.setattr(time, 'process_time', partial(next, count(0.0, 0.25)))
+        with pytest.raises(RuntimeError, match='timer did not advance'):
+            compute_timer_precision(timer)
+
+
+def test_precision_with_coarse_timer():
+    reads = count()
+    assert compute_timer_precision(lambda: next(reads) // 100) == 1
 
 
 def slow_warmup():

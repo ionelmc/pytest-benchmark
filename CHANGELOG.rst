@@ -2,6 +2,13 @@
 Changelog
 =========
 
+Unreleased
+----------
+
+* Fail with a clear error instead of hanging when time freezing stops both the
+  benchmark timer and the timeout during precision measurement
+  (fixes `#282 <https://github.com/ionelmc/pytest-benchmark/issues/282>`_).
+
 v5.3.1 (2026-11-01)
 -------------------
 
