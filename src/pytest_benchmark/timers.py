@@ -18,7 +18,7 @@ else:
     default_timer = monotonic
 
 
-def compute_timer_precision(timer):
+def compute_timer_precision(timer, *, samples=100):
     precision = None
     points = 0
     timeout = time.monotonic() + 1.0
@@ -26,7 +26,7 @@ def compute_timer_precision(timer):
     cpu_timeout = time.process_time() + 1.0
     previous = timer()
     # Stop as soon as we have enough data points or the timeout expires.
-    while time.monotonic() < timeout and points < 100:
+    while time.monotonic() < timeout and points < samples:
         for _ in range(10):
             t1 = timer()
             t2 = timer()
