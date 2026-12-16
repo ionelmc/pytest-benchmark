@@ -410,6 +410,10 @@ class BenchmarkFixture:
         while True:
             loops_range = range(loops)
             duration = runner(loops_range)
+            if loops == 1 and duration <= 0:
+                # A cached precision can outlive a running clock. Check for a
+                # single tick before scaling up, allowing coarse timers to advance.
+                compute_timer_precision(self._timer, samples=1)
             if self._warmup:
                 warmup_start = time.time()
                 warmup_iterations = 0

@@ -1,7 +1,67 @@
 import time
 from functools import partial
+from itertools import count
 
 import pytest
+from freezegun import freeze_time
+
+from pytest_benchmark.timers import compute_timer_precision
+
+
+def test_precision_with_frozen_clocks(monkeypatch):
+    # Limit reads so a regression fails the test rather than hanging the suite.
+    reads = iter(range(1000))
+
+    def timer():
+        next(reads)
+        return time.perf_counter()
+
+    with freeze_time('2026-01-01'):
+        monkeypatch.setattr(time, 'process_time', partial(next, count(0.0, 0.25)))
+        with pytest.raises(RuntimeError, match='timer did not advance'):
+            compute_timer_precision(timer)
+
+
+def test_precision_with_coarse_timer():
+    reads = count()
+    assert compute_timer_precision(lambda: next(reads) // 100) == 1
+
+
+def test_cached_precision_with_frozen_clock(benchmark, monkeypatch):
+    if not benchmark.enabled:
+        pytest.skip('Calibration requires benchmarking to be enabled.')
+
+    # Reuse a timer whose identity stays the same across the freeze.
+    reads = iter(range(1000))
+
+    def clock():
+        next(reads)
+        return time.perf_counter()
+
+    monkeypatch.setattr(type(benchmark), '_precisions', {clock: 0.001})
+    benchmark._timer = clock
+    calls = iter(range(100))
+    with freeze_time('2026-01-01'):
+        monkeypatch.setattr(time, 'process_time', partial(next, count(0.0, 0.25)))
+        with pytest.raises(RuntimeError, match='timer did not advance'):
+            benchmark(partial(next, calls))
+
+
+@pytest.mark.benchmark(max_time=0, min_rounds=1, warmup=False)
+def test_cached_precision_with_coarse_clock(benchmark, monkeypatch):
+    if not benchmark.enabled:
+        pytest.skip('Calibration requires benchmarking to be enabled.')
+
+    # First round measures zero. One tick is sufficient to check for progress.
+    reads = iter(range(50))
+
+    def clock():
+        return next(reads) // 3
+
+    monkeypatch.setattr(type(benchmark), '_precisions', {clock: 0.001})
+    benchmark._timer = clock
+    calls = iter([42] * 100)
+    assert benchmark(partial(next, calls)) == 42
 
 
 def slow_warmup():

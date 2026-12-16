@@ -3,7 +3,7 @@
   PYTEST_DONT_REWRITE
 """
 
-from time import time as timeout_timer
+import time
 
 try:
     from __pypy__.time import CLOCK_MONOTONIC  # type: ignore
@@ -18,13 +18,15 @@ else:
     default_timer = monotonic
 
 
-def compute_timer_precision(timer):
+def compute_timer_precision(timer, *, samples=100):
     precision = None
     points = 0
-    timeout = timeout_timer() + 1.0
+    timeout = time.monotonic() + 1.0
+    # Time-freezing fixtures can stop both the benchmark timer and the deadline.
+    cpu_timeout = time.process_time() + 1.0
     previous = timer()
     # Stop as soon as we have enough data points or the timeout expires.
-    while timeout_timer() < timeout and points < 100:
+    while time.monotonic() < timeout and points < samples:
         for _ in range(10):
             t1 = timer()
             t2 = timer()
@@ -34,6 +36,8 @@ def compute_timer_precision(timer):
         else:
             dt = t2 - previous
             if dt <= 0.0:
+                if time.process_time() >= cpu_timeout:
+                    break
                 continue
         if precision is not None:
             precision = min(precision, dt)
@@ -41,4 +45,6 @@ def compute_timer_precision(timer):
             precision = dt
         points += 1
         previous = timer()
+    if precision is None:
+        raise RuntimeError('Benchmark timer did not advance during calibration. Disable time freezing or choose a different timer.')
     return precision
