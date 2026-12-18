@@ -10,6 +10,7 @@ from pytest_benchmark.utils import clonefunc
 from pytest_benchmark.utils import get_commit_info
 from pytest_benchmark.utils import get_project_name
 from pytest_benchmark.utils import parse_columns
+from pytest_benchmark.utils import parse_compare_fail
 from pytest_benchmark.utils import parse_elasticsearch_storage
 from pytest_benchmark.utils import parse_warmup
 
@@ -26,6 +27,14 @@ def f2(a):
 def test_clonefunc(f):
     assert clonefunc(f)(1) == f(1)
     assert clonefunc(f)(1) == f(1)
+
+
+@pytest.mark.parametrize('field', ['stddev', 'iqr'])
+def test_compare_fail_zero_baseline(field):
+    check = parse_compare_fail(f'{field}:5%')
+    baseline = {field: 0.0}
+    assert check.fails({field: 0.0}, baseline) is None
+    assert check.fails({field: 0.001}, baseline)
 
 
 def test_clonefunc_not_function():
