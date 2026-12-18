@@ -2,6 +2,11 @@
 Changelog
 =========
 
+Unreleased
+----------
+
+* Fixed ``--benchmark-compare-fail`` reporting a percentage regression when both values are zero.
+
 v5.3.1 (2026-11-01)
 -------------------
 

@@ -235,7 +235,7 @@ class PercentageRegressionCheck(RegressionCheck):
     def compute(self, current, compared):
         val = compared[self.field]
         if not val:
-            return float('inf')
+            return 0.0 if current[self.field] == 0 else float('inf')
         return current[self.field] / val * 100 - 100
 
 
