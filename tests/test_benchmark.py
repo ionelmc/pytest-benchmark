@@ -563,6 +563,12 @@ def test_bad_save_2(testdir):
     )
 
 
+def test_repeated_compare_fail(pytester):
+    config = pytester.parseconfig('--benchmark-compare-fail', 'min:5%', 'max:0.1', '--benchmark-compare-fail=mean:0.001')
+    checks = config.getoption('benchmark_compare_fail')
+    assert [(check.field, check.threshold) for check in checks] == [('min', 5), ('max', 0.1), ('mean', 0.001)]
+
+
 def test_bad_compare_fail(testdir):
     test = testdir.makepyfile(SIMPLE_TEST)
     result = testdir.runpytest_subprocess('--doctest-modules', '--benchmark-compare-fail=?', test)

@@ -288,6 +288,7 @@ def pytest_addoption(parser):
     group.addoption(
         '--benchmark-compare-fail',
         metavar='EXPR',
+        action='extend',
         nargs='+',
         type=parse_compare_fail,
         help='Fail test if performance regresses according to given EXPR'

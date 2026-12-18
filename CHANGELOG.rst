@@ -2,6 +2,11 @@
 Changelog
 =========
 
+Unreleased
+----------
+
+* Fixed repeated ``--benchmark-compare-fail`` options silently discarding all but the last set of thresholds.
+
 v5.3.1 (2026-11-01)
 -------------------
 
