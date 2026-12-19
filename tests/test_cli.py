@@ -493,6 +493,14 @@ def test_compare_fail(testdir):
     assert testdir.run(*args, '--fail=mean:1%', '-k', 'control').ret == 0
     assert testdir.run('py.test-benchmark', 'compare', 'candidate.json', 'baseline.json', '--fail=mean:1%').ret == 0
 
+    # A candidate-only test sorts first after grouping. It must not make the candidate the reference.
+    candidate = json.loads(Path('candidate.json').read_text(encoding='utf8'))
+    candidate['benchmarks'].append({**candidate['benchmarks'][0], 'name': 'test_added', 'fullname': 'other.py::test_added'})
+    Path('candidate.json').write_text(json.dumps(candidate), encoding='utf8')
+    result = testdir.run(*args, '--between=mean', '--fail=mean:24%')
+    assert result.ret == 1
+    result.stdout.fnmatch_lines(['*baseline*Mean*candidate*Mean*', '*test_xfast_parametrized*+25.0%*', '*test_added*N/A*'])
+
 
 @pytest.mark.parametrize('args', [('0001',), ('0001', '0001'), ('0001', '000'), ('0001', '0002', '-k', 'missing')])
 def test_compare_fail_invalid_runs(testdir, args):
@@ -508,3 +516,8 @@ def test_compare_fail_same_file(testdir):
     result = testdir.run('py.test-benchmark', '--storage', 'runs', 'compare', '0001', filename, '--fail=mean:1%')
     assert result.ret == 2
     result.stderr.fnmatch_lines(['*error: --fail requires two distinct runs'])
+
+    # An identically named file outside the storage directory is a separate run.
+    Path(filename.name).write_bytes(filename.read_bytes())
+    result = testdir.run('py.test-benchmark', '--storage', 'runs', 'compare', '0001', filename.name, '--fail=mean:1%')
+    assert result.ret == 0

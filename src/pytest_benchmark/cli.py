@@ -227,7 +227,7 @@ def main():
                 parser.error('--between is not compatible with --columns (--between already specifies the columns)')
             if histogram:
                 parser.error('--between is not compatible with --histogram')
-            results_table_cls = CompareBetweenResults
+            results_table_cls = partial(CompareBetweenResults, sources=args.glob_or_file if args.fail else None)
             args.columns = args.between
         else:
             results_table_cls = TableResults
