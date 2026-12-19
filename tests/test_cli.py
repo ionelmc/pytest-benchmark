@@ -1,3 +1,4 @@
+import json
 import sys
 from collections import namedtuple
 from pathlib import Path
@@ -94,7 +95,7 @@ def test_help_compare(testdir, args):
             '                                 [--time-unit COLUMN]',
             '                                 [--histogram [FILENAME-PREFIX]]',
             '                                 [--between COLUMNS] [--csv [FILENAME]]',
-            '                                 [-k EXPR]',
+            '                                 [-k EXPR] [--fail EXPR]',
             '                                 [[]glob_or_file *[]]',
             '',
             'Compare saved runs.',
@@ -132,6 +133,8 @@ def test_help_compare(testdir, args):
             '  -k EXPR               Only show benchmarks matching the given expression.',
             "                        Uses the same syntax as pytest's -k option (e.g. 'foo",
             "                        and not bar').",
+            '  --fail EXPR           Fail if the second run regresses against the first',
+            '                        (e.g. mean:5% or min:0.001 seconds). Can be repeated.',
             '',
             'examples:',
             '',
@@ -465,3 +468,34 @@ def test_compare_filter(testdir):
     # No filter shows all
     result = testdir.run('py.test-benchmark', 'compare', '--columns', 'min,max')
     result.stdout.fnmatch_lines(['*benchmark: 3 tests*'])
+
+
+def test_compare_fail(testdir):
+    def save(filename, mean):
+        run = json.loads(next(STORAGE.glob('0001_*.json')).read_text(encoding='utf8'))
+        bench = run['benchmarks'][0]
+        bench['stats']['mean'] = mean
+        run['benchmarks'].append(
+            {**bench, 'fullname': 'other.py::test_control', 'name': 'test_control', 'stats': {**bench['stats'], 'mean': 2}}
+        )
+        filename.write_text(json.dumps(run), encoding='utf8')
+
+    save(Path('baseline.json'), 1)
+    save(Path('candidate.json'), 1.25)
+    args = ['py.test-benchmark', 'compare', 'baseline.json', 'candidate.json']
+    result = testdir.run(*args, '--fail=mean:25%', '--fail=mean:0.24')
+    assert result.ret == 1
+    result.stdout.fnmatch_lines(['*benchmark: 4 tests*'])
+    result.stderr.fnmatch_lines(['*Performance has regressed:*', '*test_xfast_parametrized*DifferenceRegressionCheck*'])
+    assert 'PercentageRegressionCheck' not in result.stderr.str()
+    assert testdir.run(*args, '--fail=mean:25%').ret == 0
+    assert testdir.run(*args, '--fail=mean:24%').ret == 1
+    assert testdir.run(*args, '--fail=mean:1%', '-k', 'control').ret == 0
+    assert testdir.run('py.test-benchmark', 'compare', 'candidate.json', 'baseline.json', '--fail=mean:1%').ret == 0
+
+
+@pytest.mark.parametrize('args', [('0001',), ('0001', '0001'), ('0001', '000'), ('0001', '0002', '-k', 'missing')])
+def test_compare_fail_invalid_runs(testdir, args):
+    result = testdir.run('py.test-benchmark', '--storage', STORAGE, 'compare', *args, '--fail=mean:1%')
+    assert result.ret == 2
+    result.stderr.fnmatch_lines(['*error: --fail requires*'])

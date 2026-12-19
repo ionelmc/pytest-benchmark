@@ -26,6 +26,7 @@ from .utils import NAME_FORMATTERS
 from .utils import first_or_value
 from .utils import load_storage
 from .utils import parse_columns
+from .utils import parse_compare_fail
 from .utils import report_noprogress
 
 COMPARE_HELP = """examples:
@@ -128,6 +129,13 @@ def make_parser():
         default=None,
         help="Only show benchmarks matching the given expression. Uses the same syntax as pytest's -k option (e.g. 'foo and not bar').",
     )
+    compare_command.add_argument(
+        '--fail',
+        metavar='EXPR',
+        action='append',
+        type=parse_compare_fail,
+        help='Fail if the second run regresses against the first (e.g. mean:5%% or min:0.001 seconds). Can be repeated.',
+    )
 
     return parser
 
@@ -149,6 +157,42 @@ class HookDispatch:
     def __getattr__(self, item):
         default = getattr(plugin, item)
         return getattr(self.conftest, item, default)
+
+
+def compare_runs(parser, storage, selectors, checks, matches):
+    if len(selectors) != 2:
+        parser.error('--fail requires two runs: a baseline and a candidate')
+
+    # Loading both selectors together would sort files by name, losing the requested order.
+    runs = {}
+    benchmarks = []
+    for selector in selectors:
+        selected = list(storage.load(selector))
+        if len(selected) != 1:
+            parser.error(f'--fail requires exactly one run for {selector!r}')
+        path, data = selected[0]
+        if path in runs:
+            parser.error('--fail requires two distinct runs')
+        runs[path] = {}
+        for bench in data['benchmarks']:
+            if matches and not matches(bench):
+                continue
+            row = bench.copy()
+            stats = row.pop('stats')
+            runs[path][row['fullname']] = stats
+            benchmarks.append({**row, **stats, 'path': str(path), 'source': str(path)})
+
+    baseline, candidate = runs.values()
+    common = baseline.keys() & candidate.keys()
+    if not common:
+        parser.error('--fail requires at least one common benchmark')
+    failures = []
+    for name in sorted(common):
+        for check in checks:
+            failure = check.fails(candidate[name], baseline[name])
+            if failure:
+                failures.append(f'\t{name} - {failure}')
+    return benchmarks, failures
 
 
 def main():
@@ -190,17 +234,24 @@ def main():
                 config=Config.fromdictargs({'benchmark_time_unit': args.time_unit}, []),
             ),
         )
-        benchmarks = storage.load_benchmarks(*args.glob_or_file)
         if args.filter_expr:
             from _pytest.mark.expression import Expression  # noqa: PLC0415
 
             expr = Expression.compile(args.filter_expr)
 
-            def _evaluate_expr(benchmark):
+            def matches(benchmark):
                 name = benchmark.get('fullname') or benchmark.get('name', '')
                 return expr.evaluate(lambda key: key in name)
+        else:
+            matches = None
 
-            benchmarks = filter(_evaluate_expr, benchmarks)
+        failures = []
+        if args.fail:
+            benchmarks, failures = compare_runs(parser, storage, args.glob_or_file, args.fail, matches)
+        else:
+            benchmarks = storage.load_benchmarks(*args.glob_or_file)
+            if matches:
+                benchmarks = filter(matches, benchmarks)
         groups = hook.pytest_benchmark_group_stats(
             benchmarks=benchmarks,
             group_by=args.group_by,
@@ -212,6 +263,8 @@ def main():
             (output_file,) = args.csv
 
             results_csv.render(output_file, groups)
+        if failures:
+            parser.exit(1, 'Performance has regressed:\n' + '\n'.join(failures) + '\n')
     elif args.command is None:
         parser.error('missing command (available commands: {})'.format(', '.join(map(repr, parser.commands.choices))))
     else:
