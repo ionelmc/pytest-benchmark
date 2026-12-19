@@ -499,3 +499,12 @@ def test_compare_fail_invalid_runs(testdir, args):
     result = testdir.run('py.test-benchmark', '--storage', STORAGE, 'compare', *args, '--fail=mean:1%')
     assert result.ret == 2
     result.stderr.fnmatch_lines(['*error: --fail requires*'])
+
+
+def test_compare_fail_same_file(testdir):
+    Path('runs').mkdir()
+    filename = Path('runs/0001_sample.json')
+    filename.write_bytes(next(STORAGE.glob('0001_*.json')).read_bytes())
+    result = testdir.run('py.test-benchmark', '--storage', 'runs', 'compare', '0001', filename, '--fail=mean:1%')
+    assert result.ret == 2
+    result.stderr.fnmatch_lines(['*error: --fail requires two distinct runs'])

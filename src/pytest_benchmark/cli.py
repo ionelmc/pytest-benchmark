@@ -19,6 +19,7 @@ from .plugin import add_csv_options
 from .plugin import add_display_options
 from .plugin import add_global_options
 from .plugin import add_histogram_options
+from .storage.file import FileStorage
 from .table import CompareBetweenResults
 from .table import TableResults
 from .utils import DEFAULT_COLUMNS
@@ -167,7 +168,17 @@ def compare_runs(parser, storage, selectors, checks, matches):
     runs = {}
     benchmarks = []
     for selector in selectors:
-        selected = list(storage.load(selector))
+        if isinstance(storage, FileStorage):
+            # Treat a run number and an explicit path to the same file as one run.
+            try:
+                files = storage.query(selector)
+            except ValueError as exc:
+                parser.error(str(exc))
+            if len(files) != 1:
+                parser.error(f'--fail requires exactly one run for {selector!r}')
+            selected = list(storage.load(str(files[0].resolve())))
+        else:
+            selected = list(storage.load(selector))
         if len(selected) != 1:
             parser.error(f'--fail requires exactly one run for {selector!r}')
         path, data = selected[0]
@@ -180,7 +191,7 @@ def compare_runs(parser, storage, selectors, checks, matches):
             row = bench.copy()
             stats = row.pop('stats')
             runs[path][row['fullname']] = stats
-            benchmarks.append({**row, **stats, 'path': str(path), 'source': str(path)})
+            benchmarks.append({**row, **stats, 'path': str(path), 'source': selector})
 
     baseline, candidate = runs.values()
     common = baseline.keys() & candidate.keys()
