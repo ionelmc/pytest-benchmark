@@ -38,6 +38,15 @@ Example::
 
     pytest-benchmark compare 0001 0002
 
+To fail a CI job when a saved run regresses, pass the baseline first and the candidate second::
+
+    pytest-benchmark compare 0001 0002 --fail=mean:5% --fail=min:0.001
+
+This exits with status 1 if any matching test's mean increases by more than 5% or its minimum
+increases by more than 0.001 seconds. Each argument must select one distinct run. Tests are matched
+by full name (including parameters) after applying ``-k``. If no tests match across runs, the command
+exits with status 2.
+
 Comparing between source files
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 

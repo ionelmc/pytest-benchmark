@@ -2,6 +2,12 @@
 Changelog
 =========
 
+Unreleased
+----------
+
+* Added ``pytest-benchmark compare --fail`` to check for regressions between two saved runs
+  (`#273 <https://github.com/ionelmc/pytest-benchmark/issues/273>`_).
+
 v5.3.1 (2026-11-01)
 -------------------
 
